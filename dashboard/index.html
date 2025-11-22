@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SecureChain SOC — Dashboard</title>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    /* ---------------------------
+       Modern dark SOC theme
+       --------------------------- */
+    :root{
+      --bg:#071021;
+      --panel:#0e1724;
+      --muted:#9aa6b2;
+      --accent:#4fd1c5;
+      --accent-2:#58a6ff;
+      --danger:#ff6b6b;
+      --glass: rgba(255,255,255,0.03);
+      --radius:12px;
+      --gap:18px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;color:#e6eef6;background:linear-gradient(180deg,var(--bg) 0%,#02101a 100%);-webkit-font-smoothing:antialiased}
+    a{color:inherit}
+
+    /* layout */
+    .app {
+      display:grid;
+      grid-template-columns:260px 1fr 360px;
+      gap:var(--gap);
+      padding:20px;
+      height:100vh;
+      align-items:start;
+    }
+    @media (max-width:1100px){
+      .app{grid-template-columns:1fr; grid-auto-rows: auto; padding-bottom:120px}
+      .right-col{order:3}
+      .main-col{order:2}
+      .left-col{order:1}
+    }
+
+    /* Sidebar */
+    .sidebar{
+      background:linear-gradient(180deg,var(--panel),rgba(16,24,34,0.9));
+      border-radius:var(--radius);
+      padding:18px;
+      border:1px solid rgba(255,255,255,0.03);
+      height:calc(100vh - 40px);
+      overflow:auto;
+      position:sticky; top:20px;
+    }
+    .brand{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+    .logo-mark{
+      width:44px;height:44px;border-radius:10px;
+      background:linear-gradient(135deg,var(--accent-2),var(--accent));
+      display:flex;align-items:center;justify-content:center;font-weight:800;color:#02101a;
+      box-shadow:0 6px 20px rgba(8,20,30,0.6);
+    }
+    .brand h1{font-size:14px;margin:0}
+    .nav{margin-top:16px;display:flex;flex-direction:column;gap:8px}
+    .nav button{
+      text-align:left;padding:12px;border-radius:10px;border:none;background:transparent;color:var(--muted);
+      cursor:pointer;font-weight:600
+    }
+    .nav button.active{background:rgba(255,255,255,0.02);color:var(--accent-2)}
+    .small{font-size:12px;color:var(--muted)}
+
+    /* Top metrics */
+    .metrics{
+      display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap;
+    }
+    .card{
+      background:var(--glass);padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,0.02);
+      box-shadow:0 6px 24px rgba(2,6,12,0.6);
+    }
+    .metric{
+      display:flex;flex-direction:column;gap:6px;min-width:120px;
+    }
+    .metric .num{font-weight:800;font-size:20px;color:#fff}
+    .metric .lbl{font-size:12px;color:var(--muted)}
+
+    /* main center column */
+    .main{
+      min-height:0; /* allow scroll containment */
+      display:flex;flex-direction:column;gap:var(--gap);padding-top:4px;
+    }
+    .panel{
+      background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:var(--radius);padding:14px;border:1px solid rgba(255,255,255,0.03);
+      box-shadow:0 8px 30px rgba(2,6,12,0.6);
+    }
+    .stream{height:420px;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+    .alert-card{
+      background:linear-gradient(90deg, rgba(88,166,255,0.04), rgba(79,209,197,0.02));
+      border-left:6px solid var(--accent-2);
+      padding:12px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;
+      gap:12px;transition:transform .14s ease, box-shadow .14s ease;
+    }
+    .alert-card:hover{transform:translateY(-4px);box-shadow:0 18px 40px rgba(8,20,30,0.6)}
+    .alert-card.small{padding:8px;font-size:14px}
+    .alert-meta{display:flex;gap:10px;align-items:center}
+    .pill{padding:6px 10px;border-radius:999px;font-weight:700;font-size:12px}
+    .pill.motion{background:rgba(88,166,255,0.12);color:var(--accent-2)}
+    .pill.smoke{background:rgba(240,136,62,0.08);color:var(--danger)}
+    .pill.intruder{background:rgba(248,81,73,0.08);color:var(--danger)}
+    .alert-actions button{border:none;padding:8px 12px;border-radius:8px;cursor:pointer;margin-left:8px;font-weight:700}
+
+    /* right column */
+    .right{
+      height:calc(100vh - 40px);overflow:auto;padding-top:4px;position:sticky;top:20px;
+    }
+    .chain-card{display:flex;flex-direction:column;gap:8px}
+    .chain-row{display:flex;justify-content:space-between;align-items:center;font-family:monospace;background:rgba(255,255,255,0.015);padding:10px;border-radius:8px}
+
+    /* device list and trust */
+    .device { padding:8px;border-radius:8px;background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent);margin-bottom:6px;display:flex;justify-content:space-between;align-items:center }
+    .device .info { display:flex;flex-direction:column }
+    .trust-badge { font-weight:800;padding:6px 10px;border-radius:999px ; min-width:48px;text-align:center }
+    .trust-high { background:linear-gradient(90deg,var(--accent),var(--accent-2)); color:#02101a }
+    .trust-medium { background: rgba(255,255,255,0.02); color:var(--muted); border:1px solid rgba(255,255,255,0.03) }
+    .trust-low { background: rgba(255,0,0,0.06); color:var(--danger); border:1px solid rgba(255,0,0,0.06) }
+
+    /* api demo */
+    #apiPanel{position:absolute;right:26px;bottom:px;width:360px;border-radius:12px;padding:12px;background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.03);box-shadow:0 14px 48px rgba(1,8,14,0.6);z-index:999}
+    #apiPanel h3{margin:0 0 8px 0;font-size:14px}
+    #apiPanel .controls{display:flex;gap:8px;flex-wrap:wrap}
+    #apiPanel button{padding:10px;border-radius:8px;border:none;background:var(--accent-2);color:#02101a;font-weight:700;cursor:pointer}
+    #apiPanel pre{background:#021017;color:#9fffdc;padding:10px;border-radius:8px;margin-top:8px;height:180px;overflow:auto;font-size:12px}
+
+    /* collapsible style */
+    .collapsible {
+      border-radius:10px;overflow:hidden;border:1px solid rgba(255,255,255,0.02);
+    }
+    .collapsible header{display:flex;justify-content:space-between;align-items:center;padding:10px;cursor:pointer;background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent)}
+    .collapsible .body{padding:12px}
+    .muted{color:var(--muted);font-size:13px}
+
+    /* header - topbar inside main content */
+    .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+    .search{flex:1;display:flex;align-items:center;gap:8px}
+    .search input{width:100%;padding:10px;border-radius:10px;border:none;background:rgba(255,255,255,0.02);color:#e6eef6}
+    .logo-title{font-weight:800;font-size:16px}
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <!-- LEFT -->
+  <aside class="left-col sidebar">
+    <div class="brand">
+      <div class="logo-mark">SC</div>
+      <div>
+        <h1>SecureChain</h1>
+        <div class="small">Demo SOC • Ed25519 / HMAC</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="metrics">
+        <div class="metric">
+          <div class="num" id="metricAlerts">0</div>
+          <div class="lbl">Live Alerts</div>
+        </div>
+        <div class="metric">
+          <div class="num" id="metricAnchors">0</div>
+          <div class="lbl">Anchors</div>
+        </div>
+        <div class="metric">
+          <div class="num" id="metricValidators">3</div>
+          <div class="lbl">Validators (demo)</div>
+        </div>
+      </div>
+      <div style="margin-top:8px" class="small muted">Admin: use <code>/auth</code> to get bearer token. X-Admin-Token works if set.</div>
+    </div>
+
+    <div style="height:12px"></div>
+
+    <nav class="nav">
+      <button class="active" data-view="alerts">Live Alerts</button>
+      <button data-view="chains">Blockchain</button>
+      <button data-view="analytics">Analytics</button>
+      <button data-view="devices">Devices</button>
+    </nav>
+
+    <div style="height:18px"></div>
+
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:8px">Quick Controls</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button id="btnGen" class="btn btn-blue">Generate</button>
+        <button id="btnIntr" class="btn btn-red">Intrusion</button>
+        <button id="btnSmoke" class="btn btn-green">Smoke</button>
+      </div>
+    </div>
+
+    <div style="height:18px"></div>
+
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:8px">Device List</div>
+      <div id="deviceList" class="small muted">Loading devices...</div>
+    </div>
+  </aside>
+
+  <!-- CENTER -->
+  <main class="main main-col">
+    <div class="topbar" style="align-items:flex-start">
+      <div style="display:flex;flex-direction:column">
+        <div style="font-weight:800;font-size:18px">Live Alert Stream</div>
+        <div class="small muted">Real-time events anchored to demo chains</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <div class="small muted">Auto gen</div>
+        <input id="speed" class="slider" type="range" min="0" max="10" value="0" style="width:160px">
+      </div>
+    </div>
+
+    <section class="panel collapsible" id="alertsPanel">
+      <header onclick="toggleCollapse(this)">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="font-weight:700">Alerts</div>
+          <div class="muted">Live feed of alerts — click an alert for details</div>
+        </div>
+        <div class="muted" id="alertsCountSmall">0</div>
+      </header>
+      <div class="body">
+        <div class="stream" id="streamArea" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="panel" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="collapsible" id="eventsPanel">
+        <header onclick="toggleCollapse(this)"><div style="font-weight:700">Event Distribution</div><div class="muted">Realtime chart</div></header>
+        <div class="body">
+          <canvas id="eventsChart" height="160"></canvas>
+        </div>
+      </div>
+
+      <div class="collapsible" id="timelinePanel">
+        <header onclick="toggleCollapse(this)"><div style="font-weight:700">Recent Activity</div><div class="muted">Latest anchor events</div></header>
+        <div class="body" style="max-height:180px;overflow:auto" id="recentTable">
+          <div class="small muted">No activity yet</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="detailsPanel">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="font-weight:700">Alert Details</div>
+        <div class="muted">Select an alert to view</div>
+      </div>
+
+      <div style="display:flex;gap:12px;margin-top:12px">
+        <div style="flex:1">
+          <div style="background:rgba(255,255,255,0.02);padding:12px;border-radius:8px">
+            <pre id="detailPre" style="margin:0;white-space:pre-wrap;color:var(--muted)">{ "select": "an alert" }</pre>
+          </div>
+        </div>
+        <div style="width:220px;display:flex;flex-direction:column;gap:8px">
+          <div style="background:rgba(255,255,255,0.02);padding:10px;border-radius:8px">
+            <div style="font-weight:700">Device Trust Score</div>
+            <div id="detailTrust" style="margin-top:8px">
+              <div class="trust-badge trust-medium" id="detailTrustBadge">--</div>
+              <div class="small muted" id="detailTrustText">No device selected</div>
+            </div>
+          </div>
+          <button id="ackBtnMain" class="btn btn-blue" disabled>Acknowledge</button>
+          <button id="escBtnMain" class="btn btn-red" disabled>Escalate</button>
+          <button id="viewChainBtn" class="btn" style="background:transparent;border:1px solid rgba(255,255,255,0.03);color:var(--muted)">View Chain</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- RIGHT -->
+  <aside class="right right-col">
+    <div class="panel chain-card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="font-weight:700">Blockchain Status</div>
+        <div class="muted">Three-chain demo</div>
+      </div>
+
+      <div class="chain-row" style="margin-top:8px">
+        <div><strong>EdgeChain</strong><div class="muted" style="font-size:12px">Latest index: <span id="edgeIndex">-</span></div></div>
+        <div><code id="edgeHash" class="muted">-</code></div>
+      </div>
+
+      <div class="chain-row" style="margin-top:8px">
+        <div><strong>AuditChain</strong><div class="muted" style="font-size:12px">Latest index: <span id="auditIndex">-</span></div></div>
+        <div><code id="auditHash" class="muted">-</code></div>
+      </div>
+
+      <div class="chain-row" style="margin-top:8px">
+        <div><strong>ArchiveChain</strong><div class="muted" style="font-size:12px">Latest index: <span id="archIndex">-</span></div></div>
+        <div><code id="archHash" class="muted">-</code></div>
+      </div>
+    </div>
+
+    <div style="height:12px"></div>
+
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="font-weight:700">Recent Anchors</div>
+        <div class="small muted">live</div>
+      </div>
+      <div id="anchorsList" style="margin-top:8px;display:flex;flex-direction:column;gap:8px;min-height:80px"></div>
+    </div>
+
+    <div style="height:12px"></div>
+
+    <div class="panel">
+      <div style="font-weight:700">Validators</div>
+      <div class="muted small" style="margin-top:8px">Demo validator set used for quorum simulation</div>
+      <ul id="validatorList" style="margin-top:10px" class="muted small"></ul>
+    </div>
+  </aside>
+</div>
+
+<!-- Floating API Demo Panel -->
+<div id="apiPanel" aria-live="polite">
+  <h3>API Demo</h3>
+  <div class="controls">
+    <button id="demoGen">Generate</button>
+    <button id="demoSign">Sign</button>
+    <button id="demoSubmit">Submit</button>
+    <button id="demoValidate">Validate</button>
+    <button id="demoChain">Get Chain</button>
+  </div>
+  <pre id="apiOut">Ready</pre>
+</div>
+
+<script>
+/* -------------------------------------------------------
+   Client JS: EventSource, charts, collapsible panels,
+   animated charts via Chart.js (smooth transitions)
+   ------------------------------------------------------- */
+
+const apiOut = document.getElementById('apiOut');
+const streamArea = document.getElementById('streamArea');
+const anchorsList = document.getElementById('anchorsList');
+const validatorList = document.getElementById('validatorList');
+const deviceList = document.getElementById('deviceList');
+const metricAlerts = document.getElementById('metricAlerts');
+const metricAnchors = document.getElementById('metricAnchors');
+const alertsCountSmall = document.getElementById('alertsCountSmall');
+
+let latestAlert = null;
+let alerts = [];
+let devicesCache = {}; // device_id -> metadata
+
+// EventSource for SSE
+let es = null;
+function startSSE(){
+  if(es) try{ es.close(); }catch(e){}
+  es = new EventSource('/stream');
+  es.onmessage = (e) => {
+    try {
+      const d = JSON.parse(e.data);
+      if (d.type === 'new_alert') {
+        ingestAlert(d.alert);
+      }
+    } catch (err) {
+      console.warn('SSE parse failed', err);
+    }
+  };
+  es.onerror = (err) => {
+    console.warn('SSE error', err);
+  };
+}
+startSSE();
+
+// Helper: pretty-format object
+function pretty(obj){ return JSON.stringify(obj, null, 2); }
+
+// deterministic trust score generator (client-side)
+function deterministicScore(seed){
+  // simple hash -> 0..100
+  let h = 2166136261 >>> 0;
+  for (let i=0;i<seed.length;i++){
+    h = Math.imul(h ^ seed.charCodeAt(i), 16777619) >>> 0;
+  }
+  return Math.abs(h % 81) + 20; // 20..100
+}
+
+function trustBadgeForScore(score){
+  if(score >= 80) return {cls:'trust-high', text: `${score}`};
+  if(score >= 50) return {cls:'trust-medium', text: `${score}`};
+  return {cls:'trust-low', text: `${score}`};
+}
+
+function computeDeviceTrust(deviceId){
+  // If the backend later exposes trust metrics, replace this function to call it.
+  // For now, produce a consistent score derived from deviceId + recent alerts pattern.
+  const base = deterministicScore(deviceId || 'unknown');
+  // reduce trust slightly if device had recent alerts with no signature
+  let recentUnsigned = 0;
+  for (let a of alerts.slice(0,50)){
+    if (a.device_id === deviceId && (!a.signature && !a.public_key)) recentUnsigned++;
+  }
+  let score = Math.max(20, base - (recentUnsigned * 12));
+  return Math.min(100, Math.round(score));
+}
+
+function renderDeviceList(){
+  // Show known devices (from local cache) - fallback to demo list if empty
+  let ids = Object.keys(devicesCache);
+  if(!ids.length){
+    ids = ['cam-01','sensor-03','dev-demo'];
+    ids.forEach(id => {
+      if(!devicesCache[id]) devicesCache[id] = {device_id:id, metadata:{}};
+    });
+  }
+  deviceList.innerHTML = ids.map(did => {
+    const dev = devicesCache[did] || {device_id:did, metadata:{}};
+    const score = computeDeviceTrust(did);
+    const badge = trustBadgeForScore(score);
+    return `<div class="device"><div class="info"><strong>${did}</strong><small class="muted">Active • Signed</small></div><div><div class="trust-badge ${badge.cls}" title="Trust score">${badge.text}</div></div></div>`;
+  }).join('');
+}
+
+// ingest alert into UI
+function ingestAlert(a){
+  // normalize fields (some backends use timestamp in seconds)
+  if (a.timestamp && a.timestamp > 1e12) a.timestamp = Math.floor(a.timestamp / 1000);
+  alerts.unshift(a);
+  if(alerts.length>200) alerts.pop();
+
+  metricAlerts.textContent = alerts.length;
+  alertsCountSmall.textContent = alerts.length;
+
+  // cache device metadata presence (best-effort)
+  if(a.device_id && !devicesCache[a.device_id]) devicesCache[a.device_id] = {device_id:a.device_id, metadata:{}};
+
+  // create card element
+  const card = document.createElement('div');
+  card.className = 'alert-card';
+  const meta = document.createElement('div');
+  meta.className = 'alert-meta';
+  const tspan = document.createElement('div');
+  tspan.innerHTML = `<div style="font-weight:700">${(a.event_type||'event').toUpperCase()}</div><div class="muted small">${a.device_id} • ${new Date((a.timestamp||Date.now())*1000).toLocaleString()}</div>`;
+  const pill = document.createElement('div');
+  pill.className = 'pill '+((a.event_type||'').includes('smoke')?'smoke':(a.event_type||'').includes('intruder')?'intruder':'motion');
+  pill.textContent = (a.event_type||'event').split('_')[0] || 'event';
+  meta.appendChild(pill);
+  meta.appendChild(tspan);
+
+  const actions = document.createElement('div');
+  actions.className = 'alert-actions';
+  const btnView = document.createElement('button');
+  btnView.textContent = 'Details';
+  btnView.onclick = ()=> showDetails(a);
+  const btnAck = document.createElement('button');
+  btnAck.textContent = 'Ack';
+  btnAck.onclick = ()=> { apiOut.textContent = `Acknowledged #${a.edge_index}`; };
+  actions.appendChild(btnView);
+  actions.appendChild(btnAck);
+
+  card.appendChild(meta);
+  card.appendChild(actions);
+
+  // prepend in stream
+  streamArea.prepend(card);
+
+  // anchors list
+  const anchorRow = document.createElement('div');
+  anchorRow.style.display='flex';anchorRow.style.justifyContent='space-between';anchorRow.style.padding='8px';anchorRow.style.borderRadius='8px';
+  anchorRow.style.background='rgba(255,255,255,0.01)'; anchorRow.innerHTML = `<div class="muted">${new Date((a.timestamp||Date.now())*1000).toLocaleTimeString()}</div><div style="font-weight:700">Edge #${a.edge_index}</div><div class="muted">Anchor #${a.anchor_index||'-'}</div>`;
+  anchorsList.prepend(anchorRow);
+  if (anchorsList.children.length>12) anchorsList.removeChild(anchorsList.lastChild);
+
+  // update charts dataset and device list
+  updateCharts();
+  renderDeviceList();
+}
+
+// show details into details panel
+function showDetails(a){
+  latestAlert = a;
+  document.getElementById('detailPre').textContent = pretty(a);
+  document.getElementById('ackBtnMain').disabled=false;
+  document.getElementById('escBtnMain').disabled=false;
+
+  // show trust for this device
+  const score = computeDeviceTrust(a.device_id || '');
+  const badge = trustBadgeForScore(score);
+  const badgeEl = document.getElementById('detailTrustBadge');
+  badgeEl.className = 'trust-badge ' + badge.cls;
+  badgeEl.textContent = badge.text;
+  document.getElementById('detailTrustText').textContent = `Trust score for ${a.device_id}: ${score} / 100`;
+}
+
+// Collapsible toggle
+function toggleCollapse(headerEl){
+  const card = headerEl.closest('.collapsible');
+  if(!card) return;
+  const body = card.querySelector('.body');
+  if(body.style.display === 'none' || getComputedStyle(body).display === 'none'){
+    body.style.display = 'block';
+  } else {
+    body.style.display = 'none';
+  }
+}
+
+// minimal search: not used heavily but ready
+document.querySelectorAll('.nav button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const view = btn.getAttribute('data-view');
+    if(view==='alerts') window.scrollTo({top:0,behavior:'smooth'});
+    if(view==='chains') document.getElementById('edgeIndex').scrollIntoView({behavior:'smooth'});
+    if(view==='analytics') document.getElementById('eventsChart').scrollIntoView({behavior:'smooth'});
+    if(view==='devices') document.getElementById('deviceList').scrollIntoView({behavior:'smooth'});
+  });
+});
+
+/* -------------------------
+   Charts (Chart.js animated)
+   ------------------------- */
+const ctxEvents = document.getElementById('eventsChart').getContext('2d');
+const eventsChart = new Chart(ctxEvents, {
+  type: 'doughnut',
+  data: {
+    labels: ['Motion','Smoke','Intrusion','Other'],
+    datasets: [{
+      data: [0,0,0,0],
+      backgroundColor: ['#58a6ff','#f0883e','#ff6b6b','#9aa6b2'],
+      borderWidth: 0
+    }]
+  },
+  options: {
+    responsive:true,
+    animation:{animateRotate:true,animateScale:true,duration:700},
+    plugins: {legend:{position:'bottom',labels:{color:'#cfeaf4'}}}
+  }
+});
+
+function updateCharts(){
+  const counts = {motion:0, smoke:0, intruder:0, other:0};
+  alerts.forEach(a=>{
+    if(!a.event_type) { counts.other++; return; }
+    const et = a.event_type.toLowerCase();
+    if(et.includes('motion')) counts.motion++;
+    else if(et.includes('smoke')) counts.smoke++;
+    else if(et.includes('intruder')) counts.intruder++;
+    else counts.other++;
+  });
+  eventsChart.data.datasets[0].data = [counts.motion, counts.smoke, counts.intruder, counts.other];
+  eventsChart.update();
+  metricAlerts.textContent = alerts.length;
+}
+
+/* -------------------------
+   API Demo controls
+   ------------------------- */
+let demoAlert = null;
+
+async function clientSignRequest(method, path, body=null){
+  return fetch('/client/sign', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({method, path, body})
+  }).then(r => r.json());
+}
+
+async function signedFetch(path, opts = {}){
+  const method = (opts.method || 'GET').toUpperCase();
+  // prepare body object
+  let bodyObj = null;
+  if (opts.body) {
+    try {
+      bodyObj = JSON.parse(opts.body);
+    } catch(e){
+      bodyObj = opts.body;
+    }
+  }
+  const sig = await clientSignRequest(method, path, bodyObj);
+  opts.headers = Object.assign({}, opts.headers || {}, {
+    'X-Demo-HMAC': sig.hmac,
+    'X-Demo-Token': sig.token,
+    'Content-Type': 'application/json'
+  });
+  if (bodyObj !== null) opts.body = JSON.stringify(bodyObj);
+  return fetch(path, opts);
+}
+
+async function apiReq(path, method='GET', body=null){
+  try{
+    const bodyJSON = body ? (typeof body === 'string' ? body : JSON.stringify(body)) : null;
+    const res = await signedFetch(path, {
+      method,
+      headers: {'Content-Type':'application/json'},
+      body: bodyJSON
+    });
+    const txt = await res.text();
+    try { return JSON.parse(txt); } catch(e){ return txt; }
+  } catch(e){
+    return {error: e.message};
+  }
+}
+
+document.getElementById('demoGen').onclick = async ()=>{
+  const r = await apiReq('/api/generate_alert');
+  demoAlert = r;
+  apiOut.textContent = pretty(r);
+};
+
+document.getElementById('demoSign').onclick = async ()=>{
+  if(!demoAlert) { apiOut.textContent = 'Generate an alert first'; return; }
+  const r = await apiReq('/api/sign_alert','POST', demoAlert);
+  demoAlert = r;
+  apiOut.textContent = pretty(r);
+};
+
+document.getElementById('demoSubmit').onclick = async ()=>{
+  if(!demoAlert) { apiOut.textContent = 'Generate an alert first'; return; }
+  const r = await apiReq('/api/submit_alert','POST', demoAlert);
+  apiOut.textContent = pretty(r);
+};
+
+document.getElementById('demoValidate').onclick = async ()=>{
+  if(!demoAlert) { apiOut.textContent = 'Generate an alert first'; return; }
+  const r = await apiReq('/api/validate_alert','POST', demoAlert);
+  apiOut.textContent = pretty(r);
+};
+
+document.getElementById('demoChain').onclick = async ()=>{
+  const r = await apiReq('/api/get_chain');
+  apiOut.textContent = pretty(r);
+  try{
+    document.getElementById('edgeIndex').textContent = r.edge?.length || '-';
+    document.getElementById('auditIndex').textContent = r.audit?.length || '-';
+    document.getElementById('archIndex').textContent = r.archive?.length || '-';
+    document.getElementById('edgeHash').textContent = (r.edge?.[r.edge.length-1]?.hash||'').slice(0,20) + '...';
+    document.getElementById('auditHash').textContent = (r.audit?.[r.audit.length-1]?.hash||'').slice(0,20) + '...';
+    document.getElementById('archHash').textContent = (r.archive?.[r.archive.length-1]?.hash||'').slice(0,20) + '...';
+    metricAnchors.textContent = r.audit?.length || 0;
+  }catch(e){}
+};
+
+/* quick generate buttons */
+document.getElementById('btnGen').onclick = ()=> fetch('/generate-test-alert',{method:'POST'}).then(()=>{});
+document.getElementById('btnIntr').onclick = ()=> fetch('/generate-test-alert',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event_type:'intruder'})});
+document.getElementById('btnSmoke').onclick = ()=> fetch('/generate-test-alert',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event_type:'smoke'})});
+
+/* seed: request initial alerts & chain to populate UI */
+async function seed(){
+  try {
+    const ares = await apiReq('/alerts');
+    if(ares && ares.alerts) {
+      ares.alerts.slice().reverse().forEach(ingestAlert);
+    }
+    // get chains (demo client or admin)
+    try {
+      const _cres_resp = await signedFetch('/chains', {method:'GET'});
+      const cres = await _cres_resp.json();
+      if (cres) {
+        document.getElementById('edgeIndex').textContent = cres.edge?.length || '-';
+        document.getElementById('auditIndex').textContent = cres.audit?.length || '-';
+        document.getElementById('archIndex').textContent = cres.archive?.length || '-';
+      }
+    } catch(e){ console.warn('chains lookup failed', e); }
+
+    // devices: seed from alerts + default demos
+    const devs = new Set(['cam-01','sensor-03']);
+    alerts.forEach(a=>{ if(a.device_id) devs.add(a.device_id); });
+    devs.forEach(did => devicesCache[did] = devicesCache[did] || {device_id:did, metadata:{}});
+    renderDeviceList();
+
+    validatorList.innerHTML = ['validator1','validator2','validator3'].map(v=>`<li>${v}</li>`).join('');
+  } catch(e){ console.warn(e) }
+}
+
+seed();
+
+/* Auto-generation slider */
+const speed = document.getElementById('speed');
+let autoTimer = null;
+speed.addEventListener('input', ()=>{
+  clearInterval(autoTimer);
+  const v = Number(speed.value);
+  if(v>0) autoTimer = setInterval(()=> fetch('/generate-test-alert',{method:'POST'}), Math.max(200, 2000 / v));
+});
+
+/* details buttons */
+document.getElementById('ackBtnMain').onclick = ()=>{
+  if(!latestAlert) return;
+  apiOut.textContent = `ACK ${latestAlert.edge_index}`;
+};
+document.getElementById('escBtnMain').onclick = ()=>{
+  if(!latestAlert) return;
+  apiOut.textContent = `ESCALATE ${latestAlert.edge_index}`;
+};
+
+/* theme toggle (placeholder - currently dark only) */
+function noop(){ alert('Dark theme only in demo. You can add a light theme toggle in CSS easily.'); }
+</script>
+
+<script>
+/* keep for compatibility — helper file can override if present */
+async function clientSignRequest(method, path, body=null){
+  return fetch('/client/sign', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({method, path, body})
+  }).then(r => r.json());
+}
+</script>
+
+</body>
+</html>

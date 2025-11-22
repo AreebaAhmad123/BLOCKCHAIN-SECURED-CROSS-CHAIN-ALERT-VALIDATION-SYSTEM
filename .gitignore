@@ -1,0 +1,90 @@
+# ----------------------------------------
+# Python
+# ----------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual environments
+venv/
+env/
+.env/
+.venv/
+
+# Byte-compiled / optimized / DLL files
+*.pyo
+*.pyd
+*.dll
+*.dylib
+
+# ----------------------------------------
+# Flask / Web
+# ----------------------------------------
+instance/
+*.db
+*.sqlite
+*.sqlite3
+
+# Static build cache
+dashboard/__pycache__/
+dashboard/node_modules/
+dashboard/*.log
+
+# ----------------------------------------
+# Logs / Temp
+# ----------------------------------------
+*.log
+*.tmp
+*.temp
+*.cache
+*.bak
+*.swp
+*.DS_Store
+Thumbs.db
+
+# ----------------------------------------
+# IDE / Editors
+# ----------------------------------------
+.idea/
+*.iml
+
+# ----------------------------------------
+# Test files
+# ----------------------------------------
+src/tests/__pycache__/
+src/tests/*.log
+
+# ----------------------------------------
+# Project-specific
+# ----------------------------------------
+# Avoid uploading temp runner files
+tempCodeRunnerFile.py
+
+# Pip dependencies cache
+pip-wheel-metadata/
+
+# Build / Dist
+build/
+dist/
+*.egg-info/
+
+# Coverage reports
+htmlcov/
+.coverage
+.coverage.*
+.cache
+
+# Jupyter Notebooks
+.ipynb_checkpoints/
+
+# Added by hardening script
+*.pem
+*.key
+*.sqlite3
+__pycache__/
+venv/
+keys/
+*.b64
+config.bat
+node_modules
